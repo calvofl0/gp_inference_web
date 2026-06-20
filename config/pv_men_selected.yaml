@@ -1,0 +1,49 @@
+# Selected predictors for the pv_men model.
+#
+# 1st order (anthropometric):
+#   Age, Height_cm, Weight_kg
+# 2nd order (blood):
+#   PLT_10^3_uL, NEUT%, HCT, EO%, HGB, IRF
+#
+# Effective length scales (standardized space):
+#   Height_cm    0.126
+#   Age          0.145
+#   Weight_kg    0.172
+#   PLT_103_uL   0.472
+#   NEUT         2.234
+#   HCT          2.967
+#   EO           3.694
+#   HGB          4.297
+#   IRF          7.057  (borderline; included for physiological relevance)
+#
+# Note: HCT and HGB have a near-direct mathematical relationship with plasma
+# volume and may reflect dependency rather than independent predictive value.
+
+response:
+  name: Plasma volume
+  description: Blood plasma volume (mL)
+
+keep_missing: false
+
+predictors:
+  Age:
+    description: Age of the subject (years)
+  Height_cm:
+    description: Height (cm)
+  Weight_kg:
+    description: Body weight (kg)
+  PLT_103_uL:
+    rename: "PLT_10^3_uL"
+    description: Platelet count (10³/µL)
+  NEUT:
+    rename: "NEUT%"
+    description: Neutrophil fraction (%)
+  HCT:
+    description: Haematocrit (%)
+  EO:
+    rename: "EO%"
+    description: Eosinophil fraction (%)
+  HGB:
+    description: Haemoglobin concentration (g/dL)
+  IRF:
+    description: Immature reticulocyte fraction (%)

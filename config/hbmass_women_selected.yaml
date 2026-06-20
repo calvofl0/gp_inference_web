@@ -1,0 +1,34 @@
+# Selected predictors for the hbmass_women model.
+#
+# 1st order (anthropometric):
+#   Age, Height_cm, Weight_kg
+# 2nd order (blood):
+#   PDW_fL, HCT, IRF
+#
+# Effective length scales (standardized space):
+#   Height_cm    ~0
+#   Age          ~0
+#   Weight_kg    0.403
+#   PDW_fL       1.064
+#   HCT          3.411
+#   IRF          5.200  (included for physiological relevance across all models)
+
+response:
+  name: Haemoglobin mass
+  description: Total haemoglobin mass (g)
+
+keep_missing: false
+
+predictors:
+  Age:
+    description: Age of the subject (years)
+  Height_cm:
+    description: Height (cm)
+  Weight_kg:
+    description: Body weight (kg)
+  PDW_fL:
+    description: Platelet distribution width (fL)
+  HCT:
+    description: Haematocrit (%)
+  IRF:
+    description: Immature reticulocyte fraction (%)

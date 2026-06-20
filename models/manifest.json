@@ -1,0 +1,60 @@
+{
+  "models": [
+    {
+      "id": "hbmass_men",
+      "label": "Haemoglobin mass",
+      "response_name": "Haemoglobin mass",
+      "file": "hbmass_men.msgpack",
+      "sha256": "96c9aeb81a6ff1de39cfb9c7069d13a055fce05690b6159fd6474ba0a18201e8"
+    },
+    {
+      "id": "hbmass_women",
+      "label": "Haemoglobin mass",
+      "response_name": "Haemoglobin mass",
+      "file": "hbmass_women.msgpack",
+      "sha256": "e1d1680f93a228f02fc00c5d8015989c622ed25919e3edd84b0efeb08424e56b"
+    },
+    {
+      "id": "pv_men",
+      "label": "Plasma volume",
+      "response_name": "Plasma volume",
+      "file": "pv_men.msgpack",
+      "sha256": "ca0d06e25c263cf7e5e9c3b68ec3251e16a73c868b10a47d71e66d0172c2d11f"
+    },
+    {
+      "id": "pv_women",
+      "label": "Plasma volume",
+      "response_name": "Plasma volume",
+      "file": "pv_women.msgpack",
+      "sha256": "82bf72d28e2ea69e0f91c26ead1696ba01cf188b48c1397259a2bfaadd2f0f17"
+    },
+    {
+      "id": "hbmass_men_light",
+      "label": "Haemoglobin mass",
+      "response_name": "Haemoglobin mass",
+      "file": "hbmass_men_light.msgpack",
+      "sha256": "0ea495d08ffc06328714e1e9e249c055be88f3bc912f687a942a7ee99f1d9a72"
+    },
+    {
+      "id": "hbmass_women_light",
+      "label": "Haemoglobin mass",
+      "response_name": "Haemoglobin mass",
+      "file": "hbmass_women_light.msgpack",
+      "sha256": "067e6a85c6253b93a5c9945bf2c98a467bb603c6d8b9a110f9004a42e486e018"
+    },
+    {
+      "id": "pv_men_light",
+      "label": "Plasma volume",
+      "response_name": "Plasma volume",
+      "file": "pv_men_light.msgpack",
+      "sha256": "5e8c1f3dc16d50b32afcf286df2ab76a8bbccd25476c87c2352b252e6df83f44"
+    },
+    {
+      "id": "pv_women_light",
+      "label": "Plasma volume",
+      "response_name": "Plasma volume",
+      "file": "pv_women_light.msgpack",
+      "sha256": "f73eca97c16eaea43eacf92b48626803869f91ae5e75bac54d15b6c727a58482"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# Predictor configuration for GP models (hbmass and pv, men and women).
+#
+# All 32 predictors are listed here with their display names and descriptions.
+# To remove a predictor from the exported model, comment out or delete its entry
+# and set keep_missing: false.
+#
+# Fields per predictor (all optional):
+#   rename:      display name shown in the web tool (default: original name)
+#   description: tooltip text shown in the web tool
+#
+# Effective length scales (smaller = more influential, varies by model):
+#   hbmass_men:   Height_cm (0.003), Age (0.009), PLT_10^3_uL (0.241), LYMPH% (0.630), NEUT% (0.774)
+#   hbmass_women: Height_cm (~0),    Age (~0),     Weight_kg (0.403),   PDW_fL (1.064), HCT (3.411)
+#   pv_men:       Height_cm (0.126), Age (0.145),  Weight_kg (0.172),   PLT_10^3_uL (0.472), NEUT% (2.234)
+#   pv_women:     Height_cm (0.037), Age (0.054),  IRF (1.311),         MPV_fL (3.042), RBC (4.246)
+
+response:
+  name: Haemoglobin mass
+  description: Total haemoglobin mass (g)
+
+keep_missing: true
+
+predictors:
+  Age:
+    description: Age of the subject (years)
+  Height_cm:
+    description: Height (cm)
+  Weight_kg:
+    description: Body weight (kg)
+  WBC_103_uL:
+    rename: "WBC_10^3_uL"
+    description: White blood cell count (10³/µL)
+  RBC:
+    description: Red blood cell count (10⁶/µL)
+  HGB:
+    description: Haemoglobin concentration (g/dL)
+  HCT:
+    description: Haematocrit (%)
+  MCV:
+    description: Mean corpuscular volume (fL)
+  MCH:
+    description: Mean corpuscular haemoglobin (pg)
+  MCHC:
+    description: Mean corpuscular haemoglobin concentration (g/dL)
+  PLT_103_uL:
+    rename: "PLT_10^3_uL"
+    description: Platelet count (10³/µL)
+  RDW_SD_fL:
+    description: Red cell distribution width — standard deviation (fL)
+  RDW_CV_:
+    rename: "RDW_CV_%"
+    description: Red cell distribution width — coefficient of variation (%)
+  PDW_fL:
+    description: Platelet distribution width (fL)
+  MPV_fL:
+    description: Mean platelet volume (fL)
+  P_LCR_:
+    rename: "P_LCR_%"
+    description: Platelet large cell ratio (%)
+  PCT_:
+    rename: "PCT_%"
+    description: Plateletcrit (%)
+  NEUT_103_uL:
+    rename: "NEUT#_10^3_uL"
+    description: Neutrophil count (10³/µL)
+  LYMPH_103_uL:
+    rename: "LYMPH#_10^3_uL"
+    description: Lymphocyte count (10³/µL)
+  MONO_103_uL:
+    rename: "MONO#_10^3_uL"
+    description: Monocyte count (10³/µL)
+  EO_103_uL:
+    rename: "EO#_10^3_uL"
+    description: Eosinophil count (10³/µL)
+  BASO_103_uL:
+    rename: "BASO#_10^3_uL"
+    description: Basophil count (10³/µL)
+  NEUT:
+    rename: "NEUT%"
+    description: Neutrophil fraction (%)
+  LYMPH:
+    rename: "LYMPH%"
+    description: Lymphocyte fraction (%)
+  MONO:
+    rename: "MONO%"
+    description: Monocyte fraction (%)
+  EO:
+    rename: "EO%"
+    description: Eosinophil fraction (%)
+  BASO:
+    rename: "BASO%"
+    description: Basophil fraction (%)
+  IG_103_uL:
+    rename: "IG#_10^3_uL"
+    description: Immature granulocyte count (10³/µL)
+  IG_:
+    rename: "IG_%"
+    description: Immature granulocyte fraction (%)
+  RETP:
+    description: Reticulocyte fraction (%)
+  RET_106_uL:
+    rename: "RET#_10^6_uL"
+    description: Reticulocyte count (10⁶/µL)
+  IRF:
+    description: Immature reticulocyte fraction (%)

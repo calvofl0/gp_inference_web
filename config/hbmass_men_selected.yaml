@@ -1,0 +1,37 @@
+# Selected predictors for the hbmass_men model.
+#
+# 1st order (anthropometric):
+#   Age, Height_cm
+# 2nd order (blood):
+#   PLT_10^3_uL, LYMPH%, NEUT%, IRF
+#
+# Effective length scales (standardized space):
+#   Height_cm    0.003
+#   Age          0.009
+#   PLT_103_uL   0.241
+#   LYMPH        0.630
+#   NEUT         0.774
+#   IRF          4.458  (included for physiological relevance across all models)
+
+response:
+  name: Haemoglobin mass
+  description: Total haemoglobin mass (g)
+
+keep_missing: false
+
+predictors:
+  Age:
+    description: Age of the subject (years)
+  Height_cm:
+    description: Height (cm)
+  PLT_103_uL:
+    rename: "PLT_10^3_uL"
+    description: Platelet count (10³/µL)
+  LYMPH:
+    rename: "LYMPH%"
+    description: Lymphocyte fraction (%)
+  NEUT:
+    rename: "NEUT%"
+    description: Neutrophil fraction (%)
+  IRF:
+    description: Immature reticulocyte fraction (%)

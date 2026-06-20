@@ -1,0 +1,37 @@
+# Selected predictors for the pv_women model.
+#
+# 1st order (anthropometric):
+#   Age, Height_cm
+# 2nd order (blood):
+#   IRF, MPV_fL, RBC, PDW_fL
+#
+# Effective length scales (standardized space):
+#   Height_cm    0.037
+#   Age          0.054
+#   IRF          1.311
+#   MPV_fL       3.042
+#   RBC          4.246
+#   PDW_fL       5.790
+#
+# Note: Weight_kg was not informative for pv_women (large effective length
+# scale), unlike pv_men where all three anthropometrics matter.
+
+response:
+  name: Plasma volume
+  description: Blood plasma volume (mL)
+
+keep_missing: false
+
+predictors:
+  Age:
+    description: Age of the subject (years)
+  Height_cm:
+    description: Height (cm)
+  IRF:
+    description: Immature reticulocyte fraction (%)
+  MPV_fL:
+    description: Mean platelet volume (fL)
+  RBC:
+    description: Red blood cell count (10⁶/µL)
+  PDW_fL:
+    description: Platelet distribution width (fL)
