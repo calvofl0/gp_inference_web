@@ -1,0 +1,370 @@
+// Tabulator Grid Management for Batch Predictions
+
+import { predictMean, confidenceHalfWidth } from './inference.js';
+import { parseClipboard } from './clipboard.js';
+
+let gridInstance = null;
+let currentModel = null;
+
+/**
+ * Initialize Tabulator grid with predictor columns and result column
+ * @param {Object} model - GP model object
+ * @param {HTMLElement} container - Container element for the grid
+ * @returns {Object} Tabulator instance
+ */
+export function initializeGrid(model, container) {
+  currentModel = model;
+
+  // Build column definitions
+  const columns = [];
+
+  // Add predictor columns (editable)
+  if (model.predictor_names) {
+    model.predictor_names.forEach((name, idx) => {
+      const description = model.predictor_descriptions?.[idx] || '';
+      columns.push({
+        title: name,
+        field: name,
+        editor: 'number',
+        editorParams: {
+          min: -Infinity,
+          max: Infinity,
+          step: 'any'
+        },
+        headerTooltip: description || `Enter ${name} value`,
+        validator: ['required', 'numeric'],
+        headerSort: false,
+        width: 120,
+        headerWordWrap: true,
+        cssClass: 'predictor-column'
+      });
+    });
+  }
+
+  // Add result column (read-only, highlighted)
+  columns.push({
+    title: '📊 Prediction ± CI',
+    field: '_result',
+    editor: false,
+    headerSort: false,
+    width: 180,
+    cssClass: 'result-column',
+    headerCssClass: 'result-column',
+    formatter: function(cell) {
+      const value = cell.getValue();
+      if (!value) return '<em class="text-muted">Not calculated</em>';
+      if (value.error) return `<span class="error-cell">${value.error}</span>`;
+      return value.display;
+    },
+    accessorDownload: function(value) {
+      if (!value) return '';
+      if (value.error) return value.error;
+      return value.display;
+    }
+  });
+
+  // Initialize Tabulator
+  gridInstance = new Tabulator(container, {
+    data: [{}], // Start with one empty row
+    columns: columns,
+    layout: 'fitDataStretch',
+    height: '400px',
+    responsiveLayout: 'collapse',
+    clipboard: true,
+    clipboardPasteAction: 'replace',
+    clipboardPasteParser: customPasteParser,
+    selectableRows: true,
+    index: '_id',
+    keybindings: {
+      navPrev: 'shift + tab',
+      navNext: 'tab',
+      navUp: 'up',
+      navDown: 'down',
+      navLeft: 'left',
+      navRight: 'right',
+    },
+    // Accessibility
+    tabEndNewRow: true,
+    headerVisible: true,
+    // Row formatter for incomplete rows
+    rowFormatter: function(row) {
+      const data = row.getData();
+      const hasAllPredictors = currentModel.predictor_names.every(name => {
+        const val = data[name];
+        return val !== undefined && val !== null && val !== '';
+      });
+      if (!hasAllPredictors && !data._result) {
+        row.getElement().classList.add('incomplete-row');
+      } else {
+        row.getElement().classList.remove('incomplete-row');
+      }
+    }
+  });
+
+  return gridInstance;
+}
+
+/**
+ * Custom paste parser for Excel-like behavior
+ * Handles three modes:
+ * 1. Single value
+ * 2. Multi-value range (no headers)
+ * 3. Header-based matching
+ */
+function customPasteParser(clipboard) {
+  console.log('[DEBUG] Paste detected:', clipboard);
+
+  const lines = clipboard.trim().split(/\r?\n/);
+
+  // Mode 1: Single value
+  if (lines.length === 1 && !lines[0].includes('\t') && !lines[0].includes(',')) {
+    return clipboard; // Let Tabulator handle single cell paste
+  }
+
+  // Detect delimiter
+  const delimiter = clipboard.includes('\t') ? '\t' : ',';
+
+  // Mode 3: Header-based matching (if first row looks like headers)
+  if (lines.length >= 2) {
+    const firstRow = lines[0].split(delimiter).map(h => h.trim());
+    const hasHeaders = firstRow.some(header => {
+      return currentModel.predictor_names.some(predictor =>
+        predictor.toLowerCase().includes(header.toLowerCase()) ||
+        header.toLowerCase().includes(predictor.toLowerCase())
+      );
+    });
+
+    if (hasHeaders) {
+      return parseHeaderBasedPaste(clipboard);
+    }
+  }
+
+  // Mode 2: Multi-value range paste (no headers)
+  return parseRangePaste(clipboard, delimiter);
+}
+
+/**
+ * Parse header-based paste using existing smart matching
+ */
+function parseHeaderBasedPaste(clipboard) {
+  const result = parseClipboard(clipboard, currentModel.predictor_names);
+  const matches = result.matches || result;
+
+  // Convert to Tabulator format: array of row objects
+  const rows = [];
+
+  // If we have match info, this is multi-row with headers
+  if (result.matchInfo) {
+    const lines = clipboard.trim().split(/\r?\n/);
+    const delimiter = clipboard.includes('\t') ? '\t' : ',';
+    const headers = lines[0].split(delimiter).map(h => h.trim());
+
+    // Create a row object for each data line (skip header)
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(delimiter).map(v => v.trim());
+      const rowData = {};
+
+      headers.forEach((header, idx) => {
+        if (idx < values.length) {
+          // Find matching predictor for this header
+          const matchingPredictor = currentModel.predictor_names.find(pred => {
+            return pred.toLowerCase() === header.toLowerCase() ||
+                   pred.toLowerCase().includes(header.toLowerCase()) ||
+                   header.toLowerCase().includes(pred.toLowerCase());
+          });
+
+          if (matchingPredictor) {
+            const value = parseFloat(values[idx]);
+            if (!isNaN(value)) {
+              rowData[matchingPredictor] = value;
+            }
+          }
+        }
+      });
+
+      if (Object.keys(rowData).length > 0) {
+        rows.push(rowData);
+      }
+    }
+  } else {
+    // Single row
+    rows.push(matches);
+  }
+
+  console.log('[DEBUG] Header-based paste result:', rows);
+  return rows;
+}
+
+/**
+ * Parse range paste (Excel-style without headers)
+ */
+function parseRangePaste(clipboard, delimiter) {
+  const lines = clipboard.trim().split(/\r?\n/);
+  const rows = [];
+
+  lines.forEach(line => {
+    const values = line.split(delimiter).map(v => v.trim());
+    const rowData = {};
+
+    // Map values positionally to predictor names
+    values.forEach((value, idx) => {
+      if (idx < currentModel.predictor_names.length) {
+        const numValue = parseFloat(value);
+        if (!isNaN(numValue)) {
+          rowData[currentModel.predictor_names[idx]] = numValue;
+        }
+      }
+    });
+
+    if (Object.keys(rowData).length > 0) {
+      rows.push(rowData);
+    }
+  });
+
+  console.log('[DEBUG] Range paste result:', rows);
+  return rows;
+}
+
+/**
+ * Add a new empty row to the grid
+ */
+export function addRow() {
+  if (gridInstance) {
+    gridInstance.addRow({});
+  }
+}
+
+/**
+ * Delete selected rows from the grid
+ */
+export function deleteSelectedRows() {
+  if (gridInstance) {
+    const selected = gridInstance.getSelectedRows();
+    if (selected.length > 0) {
+      selected.forEach(row => row.delete());
+    } else {
+      alert('Please select rows to delete by clicking on them.');
+    }
+  }
+}
+
+/**
+ * Clear all rows from the grid
+ */
+export function clearAllRows() {
+  if (gridInstance) {
+    if (confirm('Are you sure you want to clear all rows? This cannot be undone.')) {
+      gridInstance.clearData();
+      gridInstance.addRow({}); // Add one empty row
+    }
+  }
+}
+
+/**
+ * Run predictions for all rows in the grid
+ * @param {number} coveragePercent - Confidence interval coverage (0-99)
+ */
+export function predictAllRows(coveragePercent) {
+  if (!gridInstance || !currentModel) return;
+
+  const rows = gridInstance.getData();
+  let processedCount = 0;
+
+  rows.forEach((rowData, idx) => {
+    try {
+      // Check if all predictors are present
+      const predictorValues = new Float64Array(currentModel.predictor_names.length);
+      let allPresent = true;
+
+      currentModel.predictor_names.forEach((name, i) => {
+        const value = parseFloat(rowData[name]);
+        if (isNaN(value) || rowData[name] === undefined || rowData[name] === null || rowData[name] === '') {
+          allPresent = false;
+        } else {
+          predictorValues[i] = value;
+        }
+      });
+
+      if (!allPresent) {
+        // Mark as incomplete
+        gridInstance.updateData([{
+          _id: gridInstance.getRows()[idx].getData()._id,
+          _result: { error: 'Missing data', display: 'Missing data' }
+        }]);
+        return;
+      }
+
+      // Run prediction
+      const mean = predictMean(currentModel, predictorValues);
+      const coverage = coveragePercent / 100;
+      const halfWidth = confidenceHalfWidth(currentModel, predictorValues, coverage);
+
+      // Format result
+      let display;
+      if (coveragePercent > 0) {
+        display = `${mean.toFixed(1)} ± ${halfWidth.toFixed(1)} (${coveragePercent}% CI)`;
+      } else {
+        display = mean.toFixed(1);
+      }
+
+      // Update row
+      gridInstance.updateData([{
+        _id: gridInstance.getRows()[idx].getData()._id,
+        _result: { mean, halfWidth, display, coverage: coveragePercent }
+      }]);
+
+      processedCount++;
+    } catch (error) {
+      console.error('[ERROR] Prediction failed for row', idx, error);
+      gridInstance.updateData([{
+        _id: gridInstance.getRows()[idx].getData()._id,
+        _result: { error: error.message, display: `Error: ${error.message}` }
+      }]);
+    }
+  });
+
+  // Show completion message
+  if (processedCount > 0) {
+    // Use ARIA live region for screen readers
+    announceToScreenReader(`Predictions complete: ${processedCount} of ${rows.length} rows processed successfully.`);
+  }
+}
+
+/**
+ * Export grid data to CSV
+ * @param {string} modelId - Model identifier for filename
+ */
+export function exportToCSV(modelId) {
+  if (!gridInstance) return;
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+  const filename = `gp_predictions_${modelId}_${timestamp}.csv`;
+
+  gridInstance.download('csv', filename, {
+    bom: true, // Add BOM for Excel compatibility
+    delimiter: ',',
+  });
+}
+
+/**
+ * Get the grid instance
+ */
+export function getGrid() {
+  return gridInstance;
+}
+
+/**
+ * Announce message to screen readers via ARIA live region
+ */
+function announceToScreenReader(message) {
+  let liveRegion = document.getElementById('aria-live-region');
+  if (!liveRegion) {
+    liveRegion = document.createElement('div');
+    liveRegion.id = 'aria-live-region';
+    liveRegion.className = 'sr-only';
+    liveRegion.setAttribute('aria-live', 'polite');
+    liveRegion.setAttribute('aria-atomic', 'true');
+    document.body.appendChild(liveRegion);
+  }
+  liveRegion.textContent = message;
+}
