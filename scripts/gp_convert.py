@@ -347,23 +347,40 @@ def _apply_config(data: dict, config: dict, keep_missing: bool) -> dict:
     new_active_set     = np.asarray(data['active_set_vectors'])[:, keep_idx]
 
     if removed:
-        print(f"  Recomputing kernel matrix and Cholesky for reduced predictor set ...")
+        print(f"  Recomputing kernel matrix, Cholesky and alpha_vec for reduced predictor set ...")
         sigma_f  = float(data['kernel_parameters']['sigma_f'])
         alpha_rq = float(data['kernel_parameters']['alpha'])
         sigma    = float(data['sigma'])
+        beta     = np.atleast_1d(np.asarray(data['beta'], dtype=float))
         n        = int(data['n_train'])
 
+        # Recompute K from reduced active_set_vectors and length_scales
         X        = new_active_set
         X_scaled = X / new_length_scales
         sq_norms = np.sum(X_scaled ** 2, axis=1, keepdims=True)
         R2       = sq_norms + sq_norms.T - 2.0 * (X_scaled @ X_scaled.T)
         R2       = np.maximum(R2, 0.0)
         K        = sigma_f ** 2 * (1.0 + R2 / (2.0 * alpha_rq)) ** (-alpha_rq)
-        K       += sigma ** 2 * np.eye(n)
-        L        = np.linalg.cholesky(K)
-        print(f"  Cholesky recomputed ({n}×{n}).")
+        K_noise  = K + sigma ** 2 * np.eye(n)
+        L        = np.linalg.cholesky(K_noise)
+
+        # Recompute alpha_vec = (K + sigma^2 I)^{-1} (y - H beta)
+        # y_train must be present in the exported .mat file.
+        if 'y_train' not in data:
+            raise ValueError(
+                "Cannot recompute alpha_vec: 'y_train' is missing from the .mat file.\n"
+                "Re-export with the current exportGPModel.m which includes model.Y."
+            )
+        y        = np.asarray(data['y_train'], dtype=float).ravel()   # (n,)
+        # Constant basis: H = ones(n, 1), so H @ beta = beta[0]
+        residual = y - beta[0]                                         # (n,)
+        # Solve (K + sigma^2 I) alpha = residual via Cholesky
+        from scipy.linalg import cho_solve
+        new_alpha_vec = cho_solve((L, True), residual)                 # (n,)
+        print(f"  Cholesky and alpha_vec recomputed ({n}×{n}).")
     else:
-        L = data['cholesky_L']
+        L             = data['cholesky_L']
+        new_alpha_vec = np.asarray(data['alpha_vec'], dtype=float)
 
     out = dict(data)
     out['predictor_names']                    = new_names
@@ -372,6 +389,7 @@ def _apply_config(data: dict, config: dict, keep_missing: bool) -> dict:
     out['predictor_location']                 = new_pred_location
     out['predictor_scale']                    = new_pred_scale
     out['active_set_vectors']                 = new_active_set
+    out['alpha_vec']                          = new_alpha_vec
     out['kernel_parameters']                  = dict(data['kernel_parameters'])
     out['kernel_parameters']['length_scales'] = new_length_scales
     out['cholesky_L']                         = L

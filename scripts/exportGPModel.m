@@ -43,6 +43,8 @@ function exportGPModel(model, outputFilename)
 %       alpha           : scale-mixture parameter (scalar)   [AlphaRQ]
 %       sigma_f         : signal standard deviation (scalar) [SigmaF]
 %   alpha_vec           : pre-computed prediction weights (length n_train)
+%   y_train             : training response values (length n_train), needed
+%                         to recompute alpha_vec when predictors are removed
 %   active_set_vectors  : training X in STANDARDIZED space (as stored
 %                         internally by MATLAB — do NOT re-standardize
 %                         in inference code), (n_train x d), row-major
@@ -262,6 +264,7 @@ function exportGPModel(model, outputFilename)
     out.sigma               = model.Sigma;
     out.kernel_parameters   = kernelStruct;
     out.alpha_vec           = model.Alpha';
+    out.y_train             = model.Y';   % (n_train,) response values
     out.active_set_vectors  = model.ActiveSetVectors;
     % Store only the lower triangle of L as a flat row-major array.
     % Element (i,j) with j<=i (0-based) is at index i*(i+1)/2 + j.
