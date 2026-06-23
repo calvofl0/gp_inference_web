@@ -308,11 +308,13 @@ export function clearAllRows() {
 export function predictAllRows(coveragePercent) {
   if (!gridInstance || !currentModel) return;
 
-  const rows = gridInstance.getData();
+  const rows = gridInstance.getRows();
   let processedCount = 0;
 
-  rows.forEach((rowData, idx) => {
+  rows.forEach((row) => {
     try {
+      const rowData = row.getData();
+
       // Check if all predictors are present
       const predictorValues = new Float64Array(currentModel.predictor_names.length);
       let allPresent = true;
@@ -328,11 +330,10 @@ export function predictAllRows(coveragePercent) {
 
       if (!allPresent) {
         // Mark as incomplete
-        gridInstance.updateData([{
-          _id: gridInstance.getRows()[idx].getData()._id,
+        row.update({
           _mean: { error: 'Missing data' },
           _ci: ''
-        }]);
+        });
         return;
       }
 
@@ -348,20 +349,18 @@ export function predictAllRows(coveragePercent) {
       }
 
       // Update row with separate columns
-      gridInstance.updateData([{
-        _id: gridInstance.getRows()[idx].getData()._id,
+      row.update({
         _mean: mean,
         _ci: ciDisplay
-      }]);
+      });
 
       processedCount++;
     } catch (error) {
-      console.error('[ERROR] Prediction failed for row', idx, error);
-      gridInstance.updateData([{
-        _id: gridInstance.getRows()[idx].getData()._id,
+      console.error('[ERROR] Prediction failed for row', row.getData(), error);
+      row.update({
         _mean: { error: `Error: ${error.message}` },
         _ci: ''
-      }]);
+      });
     }
   });
 
