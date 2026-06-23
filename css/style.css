@@ -1,0 +1,85 @@
+/* GP Inference Web Interface - Custom Styles */
+
+/* Tooltip implementation - pure CSS */
+.tooltip-icon {
+  cursor: help;
+  color: var(--pico-muted-color);
+  font-size: 0.85em;
+  position: relative;
+  margin-left: 0.3em;
+}
+
+.tooltip-icon::after {
+  content: attr(data-tooltip);
+  display: none;
+  position: absolute;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 0.4em 0.6em;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  max-width: 280px;
+  font-size: 0.8em;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.tooltip-icon:hover::after {
+  display: block;
+}
+
+/* Output display styling */
+#output {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  background: var(--pico-card-background-color);
+  border-radius: var(--pico-border-radius);
+  border: 1px solid var(--pico-muted-border-color);
+  display: none;
+}
+
+#output.visible {
+  display: block;
+}
+
+#result-value {
+  font-size: 1.2em;
+  font-weight: bold;
+  color: var(--pico-primary);
+  margin-left: 0.5em;
+}
+
+/* Form container */
+#predictor-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+/* Privacy notice */
+#privacy-notice {
+  margin-top: 2rem;
+  font-size: 0.9em;
+}
+
+/* Paste button */
+#paste-btn {
+  margin-top: 0.5rem;
+}
+
+/* Loading state */
+.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Error state */
+.error-message {
+  color: var(--pico-del-color);
+  font-size: 0.9em;
+  margin-top: 0.5rem;
+}
