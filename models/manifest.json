@@ -5,56 +5,56 @@
       "label": "Haemoglobin mass",
       "response_name": "Haemoglobin mass",
       "file": "hbmass_men.msgpack",
-      "sha256": "96c9aeb81a6ff1de39cfb9c7069d13a055fce05690b6159fd6474ba0a18201e8"
+      "sha256": "9d53b0ead13f44a642068d0b3f8c42e7a778726340185b0d9d310925ad2a1548"
     },
     {
       "id": "hbmass_women",
       "label": "Haemoglobin mass",
       "response_name": "Haemoglobin mass",
       "file": "hbmass_women.msgpack",
-      "sha256": "e1d1680f93a228f02fc00c5d8015989c622ed25919e3edd84b0efeb08424e56b"
+      "sha256": "2883fe46cce54a1a9326453b4723773308a548423449c2861ced27f444490c20"
     },
     {
       "id": "pv_men",
       "label": "Plasma volume",
       "response_name": "Plasma volume",
       "file": "pv_men.msgpack",
-      "sha256": "ca0d06e25c263cf7e5e9c3b68ec3251e16a73c868b10a47d71e66d0172c2d11f"
+      "sha256": "2048d06dd5dee6cf563b6cea0097d0385855712870f258bec679322ae4f34b8c"
     },
     {
       "id": "pv_women",
       "label": "Plasma volume",
       "response_name": "Plasma volume",
       "file": "pv_women.msgpack",
-      "sha256": "82bf72d28e2ea69e0f91c26ead1696ba01cf188b48c1397259a2bfaadd2f0f17"
+      "sha256": "24ce92878d3f3cfdf913b8f8be5bbb52a8dd9efd4a93478c218662726d09919a"
     },
     {
       "id": "hbmass_men_light",
       "label": "Haemoglobin mass",
       "response_name": "Haemoglobin mass",
       "file": "hbmass_men_light.msgpack",
-      "sha256": "0ea495d08ffc06328714e1e9e249c055be88f3bc912f687a942a7ee99f1d9a72"
+      "sha256": "5ce5bf931b672022008b37c4977307d88a0f54284f8af09543146eac2eb0c7fa"
     },
     {
       "id": "hbmass_women_light",
       "label": "Haemoglobin mass",
       "response_name": "Haemoglobin mass",
       "file": "hbmass_women_light.msgpack",
-      "sha256": "067e6a85c6253b93a5c9945bf2c98a467bb603c6d8b9a110f9004a42e486e018"
+      "sha256": "19ce7bd937451abcda0b35287b5f7694af0163f42a142d3d22e79af5aaf0c77f"
     },
     {
       "id": "pv_men_light",
       "label": "Plasma volume",
       "response_name": "Plasma volume",
       "file": "pv_men_light.msgpack",
-      "sha256": "5e8c1f3dc16d50b32afcf286df2ab76a8bbccd25476c87c2352b252e6df83f44"
+      "sha256": "f37bdcd9d31ec338ef8fe7e05fbe72f34fcec1539de06e15860ffa2f42a40874"
     },
     {
       "id": "pv_women_light",
       "label": "Plasma volume",
       "response_name": "Plasma volume",
       "file": "pv_women_light.msgpack",
-      "sha256": "f73eca97c16eaea43eacf92b48626803869f91ae5e75bac54d15b6c727a58482"
+      "sha256": "f4b0cfe0271c107093af5b71b246d2316531494a61a5a919766f50653617a151"
     }
   ]
 }
