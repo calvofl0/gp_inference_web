@@ -66,11 +66,11 @@ export function initializeGrid(model, container) {
 
   // Add confidence interval column
   columns.push({
-    title: 'Confidence Interval',
+    title: '± Confidence Interval',
     field: '_ci',
     editor: false,
     headerSort: false,
-    minWidth: 140,
+    minWidth: 160,
     widthGrow: 1.5,
     headerTooltip: 'Confidence interval for the prediction (e.g., ± 12.3 for 95% coverage)',
     cssClass: 'result-column',
