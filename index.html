@@ -157,41 +157,52 @@
   <script type="module">
     import { loadManifest, populateModelDropdown, getSelectedModelMetadata } from './js/manifest.js';
     import { loadModel, loadModelFromFile, isCacheValid, cacheModelHash } from './js/loader.js';
-    import { renderPredictorForm, getPredictorValues, fillFormInputs, displayPrediction, clearPrediction } from './js/form.js';
-    import { parseClipboard } from './js/clipboard.js';
+    import { initializeGrid, addRow, deleteSelectedRows, clearAllRows, predictAllRows, exportToCSV } from './js/grid.js';
 
     // Global state
     let currentModel = null;
     let currentModelMetadata = null;
+    let gridInstance = null;
 
     // DOM elements
     const modelSelect = document.getElementById('model-select');
     const customFileInput = document.getElementById('custom-file');
+    const customFileContainer = document.getElementById('custom-file-container');
     const modelStatus = document.getElementById('model-status');
     const predictionSection = document.getElementById('prediction-section');
-    const predictorForm = document.getElementById('predictor-form');
-    const predictBtn = document.getElementById('predict-btn');
-    const pasteArea = document.getElementById('paste-area');
-    const fillFromPasteBtn = document.getElementById('fill-from-paste-btn');
-    const outputContainer = document.getElementById('output');
+    const gridContainer = document.getElementById('predictor-grid');
     const coverageInput = document.getElementById('coverage');
 
-    console.log('[DEBUG] DOM elements loaded:', {
-      modelSelect, customFileInput, predictBtn, pasteArea, fillFromPasteBtn
-    });
+    // Button elements
+    const addRowBtn = document.getElementById('add-row-btn');
+    const deleteRowBtn = document.getElementById('delete-row-btn');
+    const clearAllBtn = document.getElementById('clear-all-btn');
+    const predictAllBtn = document.getElementById('predict-all-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+
+    console.log('[DEBUG] DOM elements loaded');
 
     // Initialize application
     async function init() {
       try {
         const manifest = await loadManifest();
         populateModelDropdown(manifest, modelSelect);
-        modelStatus.textContent = 'Ready. Select a model to begin.';
-        modelStatus.style.color = 'var(--pico-muted-color)';
+        showStatus('Ready. Select a model to begin.', 'info');
+
+        // Initialize Bootstrap tooltips
+        const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+        tooltips.forEach(el => new bootstrap.Tooltip(el));
       } catch (error) {
-        modelStatus.textContent = `Error loading manifest: ${error.message}`;
-        modelStatus.className = 'error-message';
+        showStatus(`Error loading manifest: ${error.message}`, 'danger');
         console.error('Failed to load manifest:', error);
       }
+    }
+
+    // Show status message with Bootstrap alert styling
+    function showStatus(message, type = 'info') {
+      modelStatus.textContent = message;
+      modelStatus.className = `alert alert-${type}`;
+      modelStatus.style.display = 'block';
     }
 
     // Handle model selection
@@ -201,7 +212,7 @@
       if (!metadata) {
         // No model selected
         predictionSection.style.display = 'none';
-        customFileInput.style.display = 'none';
+        customFileContainer.style.display = 'none';
         currentModel = null;
         currentModelMetadata = null;
         return;
@@ -209,17 +220,16 @@
 
       if (metadata.id === 'custom') {
         // Show custom file input
-        customFileInput.style.display = 'block';
+        customFileContainer.style.display = 'block';
         predictionSection.style.display = 'none';
-        modelStatus.textContent = 'Select a .msgpack file to load.';
-        modelStatus.style.color = 'var(--pico-muted-color)';
+        showStatus('Select a .msgpack file to load.', 'info');
         currentModel = null;
         currentModelMetadata = null;
         return;
       }
 
       // Load model from URL
-      customFileInput.style.display = 'none';
+      customFileContainer.style.display = 'none';
       await loadModelFromMetadata(metadata);
     });
 
@@ -228,8 +238,7 @@
       const file = e.target.files[0];
       if (!file) return;
 
-      modelStatus.textContent = 'Loading custom model...';
-      modelStatus.style.color = 'var(--pico-muted-color)';
+      showStatus('Loading custom model...', 'info');
 
       try {
         currentModel = await loadModelFromFile(file);
@@ -237,15 +246,12 @@
 
         console.log('[DEBUG] Custom model loaded:', currentModel);
         console.log('[DEBUG] Model keys:', Object.keys(currentModel));
-        console.log('[DEBUG] beta:', currentModel.beta);
+        console.log('[DEBUG] Number of predictors:', currentModel.predictor_names?.length);
 
-        modelStatus.textContent = `Custom model loaded successfully (${file.name})`;
-        modelStatus.style.color = 'var(--pico-color-green-500)';
-
+        showStatus(`Custom model loaded successfully (${file.name})`, 'success');
         setupPredictionUI();
       } catch (error) {
-        modelStatus.textContent = `Error loading custom model: ${error.message}`;
-        modelStatus.className = 'error-message';
+        showStatus(`Error loading custom model: ${error.message}`, 'danger');
         console.error('Failed to load custom model:', error);
         predictionSection.style.display = 'none';
       }
@@ -253,8 +259,7 @@
 
     // Load model from metadata
     async function loadModelFromMetadata(metadata) {
-      modelStatus.textContent = `Loading model ${metadata.id}...`;
-      modelStatus.style.color = 'var(--pico-muted-color)';
+      showStatus(`Loading model ${metadata.id}...`, 'info');
 
       try {
         const modelUrl = `models/${metadata.file}`;
@@ -262,22 +267,15 @@
         currentModelMetadata = metadata;
 
         console.log('[DEBUG] Model loaded:', currentModel);
-        console.log('[DEBUG] Model keys:', Object.keys(currentModel));
-        console.log('[DEBUG] beta:', currentModel.beta);
-        console.log('[DEBUG] alpha_vec:', currentModel.alpha_vec);
         console.log('[DEBUG] Number of predictors:', currentModel.predictor_names?.length);
-        console.log('[DEBUG] Predictor names:', currentModel.predictor_names);
 
         // Cache the model hash
         cacheModelHash(metadata.id, metadata.sha256);
 
-        modelStatus.textContent = `Model ${metadata.id} loaded successfully`;
-        modelStatus.style.color = 'var(--pico-color-green-500)';
-
+        showStatus(`Model ${metadata.id} loaded successfully`, 'success');
         setupPredictionUI();
       } catch (error) {
-        modelStatus.textContent = `Error loading model: ${error.message}`;
-        modelStatus.className = 'error-message';
+        showStatus(`Error loading model: ${error.message}`, 'danger');
         console.error('Failed to load model:', error);
         predictionSection.style.display = 'none';
       }
@@ -286,92 +284,68 @@
     // Setup prediction UI after model is loaded
     function setupPredictionUI() {
       console.log('[DEBUG] setupPredictionUI called');
-      renderPredictorForm(currentModel, predictorForm);
+
+      // Initialize Tabulator grid
+      gridInstance = initializeGrid(currentModel, gridContainer);
       predictionSection.style.display = 'block';
-      clearPrediction(outputContainer);
     }
 
-    // Handle fill from paste area
-    fillFromPasteBtn.addEventListener('click', () => {
-      console.log('[DEBUG] Fill from paste button clicked');
-      if (!currentModel) {
-        console.log('[DEBUG] No model loaded');
-        alert('Please select a model first.');
-        return;
-      }
-
-      const text = pasteArea.value.trim();
-      console.log('[DEBUG] Paste area text:', text);
-
-      if (!text) {
-        alert('Please paste data into the text area first.');
-        return;
-      }
-
-      const result = parseClipboard(text, currentModel.predictor_names || []);
-      const matches = result.matches || result; // Handle both old and new format
-      const matchInfo = result.matchInfo;
-
-      console.log('[DEBUG] Parse result:', result);
-      console.log('[DEBUG] Final matches:', matches);
-      console.log('[DEBUG] Match details:');
-      Object.entries(matches).forEach(([predictor, value]) => {
-        console.log('  ' + predictor + ' = ' + value);
-      });
-
-      if (Object.keys(matches).length > 0) {
-        fillFormInputs(predictorForm, matches);
-
-        // Build detailed feedback message
-        let message = `✓ Filled ${Object.keys(matches).length} field(s) from pasted data.\n\n`;
-
-        if (matchInfo) {
-          const totalPredictors = currentModel.predictor_names.length;
-          const matchedCount = matchInfo.matchedPredictors.length;
-          const unmatchedCount = matchInfo.unmatchedPredictors.length;
-
-          if (unmatchedCount > 0) {
-            message += `⚠ Missing ${unmatchedCount} of ${totalPredictors} required fields:\n`;
-            message += matchInfo.unmatchedPredictors.slice(0, 10).join(', ');
-            if (unmatchedCount > 10) {
-              message += `, ... (${unmatchedCount - 10} more)`;
-            }
-            message += '\n\n';
-          } else {
-            message += `✓ All ${totalPredictors} fields matched!\n\n`;
-          }
-
-          if (matchInfo.unmatchedHeaders && matchInfo.unmatchedHeaders.length > 0) {
-            message += `ℹ Ignored ${matchInfo.unmatchedHeaders.length} unmatched column(s):\n`;
-            message += matchInfo.unmatchedHeaders.slice(0, 5).join(', ');
-            if (matchInfo.unmatchedHeaders.length > 5) {
-              message += `, ... (${matchInfo.unmatchedHeaders.length - 5} more)`;
-            }
-          }
-        }
-
-        alert(message);
-        // Clear the paste area after successful fill
-        pasteArea.value = '';
-      } else {
-        alert('No matching data found in pasted text.\n\nExpected format:\n- Single row of values (tab or comma separated), OR\n- Two rows: headers then values\n\nExample 1 (values only):\n25,70,180\n\nExample 2 (header + values):\nAge,Weight,Height\n25,70,180');
-      }
+    // Grid control event handlers
+    addRowBtn.addEventListener('click', () => {
+      addRow();
     });
 
-    // Handle prediction
-    predictBtn.addEventListener('click', () => {
+    deleteRowBtn.addEventListener('click', () => {
+      deleteSelectedRows();
+    });
+
+    clearAllBtn.addEventListener('click', () => {
+      clearAllRows();
+    });
+
+    predictAllBtn.addEventListener('click', () => {
       if (!currentModel) return;
 
-      const xRaw = getPredictorValues(predictorForm);
-      if (!xRaw) {
-        alert('Please fill in all predictor fields with valid numbers.');
-        return;
+      const coveragePercent = parseFloat(coverageInput.value) || 0;
+      predictAllRows(coveragePercent);
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+      if (!currentModel || !currentModelMetadata) return;
+
+      const modelId = currentModelMetadata.id || 'model';
+      exportToCSV(modelId);
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      // Ctrl+Enter: Predict All
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        if (currentModel && predictionSection.style.display !== 'none') {
+          predictAllBtn.click();
+        }
       }
 
-      const coveragePercent = parseFloat(coverageInput.value) || 0;
-      const responseName = currentModelMetadata?.responseName || currentModel.response_name || 'Prediction';
+      // Ctrl+N: Add Row
+      if (e.ctrlKey && e.key === 'n') {
+        e.preventDefault();
+        if (currentModel && predictionSection.style.display !== 'none') {
+          addRowBtn.click();
+        }
+      }
 
-      displayPrediction(currentModel, xRaw, coveragePercent, outputContainer, responseName);
+      // Delete: Remove selected rows
+      if (e.key === 'Delete') {
+        const activeElement = document.activeElement;
+        // Only if not in an input field
+        if (!activeElement.matches('input, textarea, select')) {
+          e.preventDefault();
+          if (currentModel && predictionSection.style.display !== 'none') {
+            deleteRowBtn.click();
+          }
+        }
+      }
     });
 
     // Initialize on page load
