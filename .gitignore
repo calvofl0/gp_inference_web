@@ -1,0 +1,69 @@
+# =============================================================================
+# Vim
+# =============================================================================
+[._]*.s[a-v][a-z]
+!*.svg
+[._]*.sw[a-p]
+[._]s[a-rt-v][a-z]
+[._]ss[a-gi-z]
+[._]sw[a-p]
+Session.vim
+Sessionx.vim
+.netrwhist
+*~
+tags
+[._]*.un~
+
+# =============================================================================
+# Python
+# =============================================================================
+
+# Byte-compiled / optimized files
+__pycache__/
+*.py[codz]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Unit test / coverage reports
+.coverage
+.coverage.*
+.cache
+htmlcov/
+.pytest_cache/
+
+# Virtual environments
+.env
+.envrc
+.venv
+env/
+venv/
+ENV/
+
+# Type checkers
+.mypy_cache/
+.dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints
+
+# =============================================================================
+# Project-specific
+# =============================================================================
+
+# Intermediate MATLAB export files (large, regenerated from MATLAB)
+models/*.mat
+
+# Raw msgpack files are committed (they are the deployment artifacts)
+# If you want to exclude them too, uncomment:
+# models/*.msgpack
