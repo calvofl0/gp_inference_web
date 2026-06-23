@@ -72,8 +72,17 @@ main {
 }
 
 .tabulator-header {
-  background-color: #f5f5f5;
   border-bottom: 2px solid #dee2e6;
+}
+
+/* Default header column background (predictor columns) */
+.tabulator .tabulator-col {
+  background-color: #f5f5f5 !important;
+}
+
+/* Result column headers with light green background */
+.tabulator .tabulator-col.result-column {
+  background-color: #c8e6c9 !important;
 }
 
 .tabulator .tabulator-col-title {
