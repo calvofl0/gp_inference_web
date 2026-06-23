@@ -48,7 +48,8 @@ export function initializeGrid(model, container) {
     field: '_mean',
     editor: false,
     headerSort: false,
-    width: 120,
+    minWidth: 150,
+    widthGrow: 2,
     cssClass: 'result-column',
     headerCssClass: 'result-column',
     formatter: function(cell) {
@@ -61,11 +62,13 @@ export function initializeGrid(model, container) {
 
   // Add confidence interval column
   columns.push({
-    title: 'CI',
+    title: 'Confidence Interval',
     field: '_ci',
     editor: false,
     headerSort: false,
-    width: 100,
+    minWidth: 140,
+    widthGrow: 1.5,
+    headerTooltip: 'Confidence interval for the prediction (e.g., ± 12.3 for 95% coverage)',
     cssClass: 'result-column',
     headerCssClass: 'result-column',
     formatter: function(cell) {
@@ -80,7 +83,7 @@ export function initializeGrid(model, container) {
     data: [{}], // Start with one empty row
     columns: columns,
     layout: 'fitData', // Allow horizontal scrolling
-    height: '400px',
+    maxHeight: '600px', // Auto-size to content with max height
     clipboard: false, // Disable built-in clipboard to use custom handler
     selectableRows: true,
     index: '_id',
@@ -111,12 +114,20 @@ export function initializeGrid(model, container) {
   });
 
   // Add custom paste event handler
+  let lastSelectedCell = null;
+
+  // Track cell selection
+  gridInstance.on('cellClick', function(e, cell) {
+    lastSelectedCell = { row: cell.getRow(), column: cell.getColumn() };
+  });
+
   container.addEventListener('paste', (e) => {
     e.preventDefault();
     const clipboard = e.clipboardData.getData('text');
     console.log('[DEBUG] Paste event triggered, clipboard:', clipboard);
+    console.log('[DEBUG] Last selected cell:', lastSelectedCell);
 
-    handlePaste(clipboard);
+    handlePaste(clipboard, lastSelectedCell);
   });
 
   return gridInstance;
@@ -125,7 +136,7 @@ export function initializeGrid(model, container) {
 /**
  * Handle paste event and update grid
  */
-function handlePaste(clipboard) {
+function handlePaste(clipboard, selectedCell) {
   console.log('[DEBUG] handlePaste called');
 
   const lines = clipboard.trim().split(/\r?\n/);
@@ -136,15 +147,92 @@ function handlePaste(clipboard) {
     return;
   }
 
-  // Parse the clipboard data
-  const result = customPasteParser(clipboard);
-  console.log('[DEBUG] Paste result:', result);
+  const delimiter = clipboard.includes('\t') ? '\t' : ',';
 
-  if (result && Array.isArray(result) && result.length > 0) {
-    // Clear existing data and add new rows
-    gridInstance.clearData();
-    gridInstance.setData(result);
+  // Check if first row has non-numeric values (headers)
+  const firstRow = lines[0].split(delimiter).map(h => h.trim());
+  const hasNonNumeric = firstRow.some(cell => {
+    if (!cell) return false;
+    return isNaN(parseFloat(cell));
+  });
+
+  if (hasNonNumeric && lines.length >= 2) {
+    // Mode 3: Header-based paste - replace all data
+    const result = customPasteParser(clipboard);
+    console.log('[DEBUG] Header-based paste result:', result);
+
+    if (result && Array.isArray(result) && result.length > 0) {
+      gridInstance.clearData();
+      gridInstance.setData(result);
+    }
+  } else {
+    // Mode 2: Range paste - paste from selected cell (Excel-like)
+    console.log('[DEBUG] Range paste from selected cell');
+    pasteRangeFromCell(clipboard, delimiter, selectedCell);
   }
+}
+
+/**
+ * Paste range data starting from selected cell (Excel-like behavior)
+ */
+function pasteRangeFromCell(clipboard, delimiter, selectedCell) {
+  const lines = clipboard.trim().split(/\r?\n/);
+  const allColumns = currentModel.predictor_names.concat(['_mean', '_ci']);
+
+  // Find starting position
+  let startRow = 0;
+  let startCol = 0;
+
+  if (selectedCell) {
+    const rows = gridInstance.getRows();
+    startRow = rows.findIndex(r => r === selectedCell.row);
+    startCol = allColumns.indexOf(selectedCell.column.getField());
+
+    if (startRow === -1) startRow = 0;
+    if (startCol === -1) startCol = 0;
+  }
+
+  console.log('[DEBUG] Paste starting at row', startRow, 'col', startCol);
+
+  // Parse paste data
+  const pasteData = lines.map(line =>
+    line.split(delimiter).map(v => v.trim())
+  );
+
+  // Get or create rows
+  const rows = gridInstance.getRows();
+  const rowsNeeded = startRow + pasteData.length;
+
+  // Add rows if needed
+  for (let i = rows.length; i < rowsNeeded; i++) {
+    gridInstance.addRow({});
+  }
+
+  // Update cells
+  const updatedRows = gridInstance.getRows();
+  pasteData.forEach((rowValues, rowOffset) => {
+    const rowIdx = startRow + rowOffset;
+    if (rowIdx < updatedRows.length) {
+      const row = updatedRows[rowIdx];
+      const updateObj = {};
+
+      rowValues.forEach((value, colOffset) => {
+        const colIdx = startCol + colOffset;
+        if (colIdx < allColumns.length) {
+          const field = allColumns[colIdx];
+          // Don't paste into result columns
+          if (field !== '_mean' && field !== '_ci') {
+            const numValue = parseFloat(value);
+            updateObj[field] = isNaN(numValue) ? value : numValue;
+          }
+        }
+      });
+
+      if (Object.keys(updateObj).length > 0) {
+        row.update(updateObj);
+      }
+    }
+  });
 }
 
 /**
@@ -167,17 +255,20 @@ function customPasteParser(clipboard) {
   // Detect delimiter
   const delimiter = clipboard.includes('\t') ? '\t' : ',';
 
-  // Mode 3: Header-based matching (if first row looks like headers)
+  // Mode 3: Header-based matching (if first row contains non-numeric values)
   if (lines.length >= 2) {
     const firstRow = lines[0].split(delimiter).map(h => h.trim());
-    const hasHeaders = firstRow.some(header => {
-      return currentModel.predictor_names.some(predictor =>
-        predictor.toLowerCase().includes(header.toLowerCase()) ||
-        header.toLowerCase().includes(predictor.toLowerCase())
-      );
+
+    // Check if first row has at least one non-numeric cell
+    const hasNonNumeric = firstRow.some(cell => {
+      // Empty cells are considered numeric (missing data)
+      if (!cell) return false;
+      // Check if it's a number
+      const num = parseFloat(cell);
+      return isNaN(num);
     });
 
-    if (hasHeaders) {
+    if (hasNonNumeric) {
       return parseHeaderBasedPaste(clipboard);
     }
   }
