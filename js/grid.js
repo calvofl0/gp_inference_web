@@ -52,6 +52,10 @@ export function initializeGrid(model, container) {
     widthGrow: 2,
     cssClass: 'result-column',
     headerCssClass: 'result-column',
+    titleFormatter: function(cell) {
+      const title = cell.getValue();
+      return `${title} <i class="bi bi-clipboard copy-column-icon" data-field="_mean" title="Copy this column"></i>`;
+    },
     formatter: function(cell) {
       const value = cell.getValue();
       if (value === undefined || value === null) return '<em class="text-muted">—</em>';
@@ -71,6 +75,10 @@ export function initializeGrid(model, container) {
     headerTooltip: 'Confidence interval for the prediction (e.g., ± 12.3 for 95% coverage)',
     cssClass: 'result-column',
     headerCssClass: 'result-column',
+    titleFormatter: function(cell) {
+      const title = cell.getValue();
+      return `${title} <i class="bi bi-clipboard copy-column-icon" data-field="_ci" title="Copy this column"></i>`;
+    },
     formatter: function(cell) {
       const value = cell.getValue();
       if (value === undefined || value === null) return '<em class="text-muted">—</em>';
@@ -130,6 +138,14 @@ export function initializeGrid(model, container) {
     handlePaste(clipboard, lastSelectedCell);
   });
 
+  // Add click handlers for column copy icons
+  container.addEventListener('click', (e) => {
+    if (e.target.classList.contains('copy-column-icon')) {
+      const field = e.target.dataset.field;
+      copyColumnToClipboard(field);
+    }
+  });
+
   return gridInstance;
 }
 
@@ -164,12 +180,50 @@ function handlePaste(clipboard, selectedCell) {
     if (result && Array.isArray(result) && result.length > 0) {
       gridInstance.clearData();
       gridInstance.setData(result);
+
+      // Auto-predict if rows are complete
+      checkAndAutoPredict();
     }
   } else {
     // Mode 2: Range paste - paste from selected cell (Excel-like)
     console.log('[DEBUG] Range paste from selected cell');
     pasteRangeFromCell(clipboard, delimiter, selectedCell);
+
+    // Auto-predict if rows are complete
+    checkAndAutoPredict();
   }
+}
+
+/**
+ * Check if any rows are complete and trigger auto-predict
+ */
+function checkAndAutoPredict() {
+  // Wait a brief moment for Tabulator to finish updating
+  setTimeout(() => {
+    const rows = gridInstance.getRows();
+    let hasCompleteRows = false;
+
+    for (const row of rows) {
+      const rowData = row.getData();
+      const isComplete = currentModel.predictor_names.every(name => {
+        const val = rowData[name];
+        return val !== undefined && val !== null && val !== '' && !isNaN(parseFloat(val));
+      });
+
+      if (isComplete) {
+        hasCompleteRows = true;
+        break;
+      }
+    }
+
+    if (hasCompleteRows) {
+      console.log('[DEBUG] Auto-triggering prediction after paste');
+      // Get coverage from the input field
+      const coverageInput = document.getElementById('coverage');
+      const coveragePercent = coverageInput ? parseFloat(coverageInput.value) || 95 : 95;
+      predictAllRows(coveragePercent);
+    }
+  }, 100);
 }
 
 /**
@@ -499,4 +553,86 @@ function announceToScreenReader(message) {
     document.body.appendChild(liveRegion);
   }
   liveRegion.textContent = message;
+}
+
+/**
+ * Copy entire grid data to clipboard with headers
+ */
+export function copyGridToClipboard() {
+  if (!gridInstance || !currentModel) return;
+
+  const rows = gridInstance.getData();
+  if (rows.length === 0) {
+    alert('No data to copy');
+    return;
+  }
+
+  // Build header row
+  const headers = currentModel.predictor_names.concat(['_mean', '_ci']);
+  const headerLabels = currentModel.predictor_names.concat([
+    currentModel.response_name || 'Prediction',
+    'CI'
+  ]);
+
+  // Build data rows
+  const lines = [headerLabels.join('\t')];
+
+  rows.forEach(rowData => {
+    const values = headers.map(field => {
+      const val = rowData[field];
+      if (val === undefined || val === null) return '';
+      if (typeof val === 'object' && val.error) return val.error;
+      return val;
+    });
+    lines.push(values.join('\t'));
+  });
+
+  const text = lines.join('\n');
+
+  // Copy to clipboard
+  navigator.clipboard.writeText(text).then(() => {
+    announceToScreenReader('Data copied to clipboard');
+    console.log('[DEBUG] Grid data copied to clipboard');
+  }).catch(err => {
+    console.error('Failed to copy:', err);
+    alert('Failed to copy to clipboard');
+  });
+}
+
+/**
+ * Copy a single column to clipboard (without header)
+ */
+function copyColumnToClipboard(field) {
+  if (!gridInstance) return;
+
+  const rows = gridInstance.getData();
+  if (rows.length === 0) {
+    alert('No data to copy');
+    return;
+  }
+
+  // Extract column values
+  const values = rows.map(rowData => {
+    const val = rowData[field];
+    if (val === undefined || val === null) return '';
+    if (typeof val === 'object' && val.error) return '';
+    return val;
+  }).filter(v => v !== ''); // Remove empty values
+
+  if (values.length === 0) {
+    alert('No data in this column');
+    return;
+  }
+
+  const text = values.join('\n');
+
+  // Copy to clipboard
+  navigator.clipboard.writeText(text).then(() => {
+    const columnName = field === '_mean' ? (currentModel.response_name || 'Prediction') : 'CI';
+    announceToScreenReader(`${columnName} column copied to clipboard`);
+    console.log('[DEBUG] Column', field, 'copied to clipboard');
+  }).catch(err => {
+    console.error('Failed to copy:', err);
+    alert('Failed to copy to clipboard');
+  });
 }

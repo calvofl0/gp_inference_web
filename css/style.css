@@ -72,8 +72,26 @@ main {
 }
 
 .tabulator-header {
-  background-color: #f8f9fa;
+  background-color: #e3f2fd;
   border-bottom: 2px solid #dee2e6;
+}
+
+.tabulator .tabulator-col-title {
+  font-weight: 600;
+  color: #1565c0;
+}
+
+/* Copy column icons */
+.copy-column-icon {
+  cursor: pointer;
+  margin-left: 0.5rem;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.copy-column-icon:hover {
+  opacity: 1;
+  color: #0d6efd;
 }
 
 /* Spreadsheet-like gridlines - use !important to override Tabulator defaults */

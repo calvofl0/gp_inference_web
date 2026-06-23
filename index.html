@@ -95,6 +95,9 @@
           </button>
         </div>
         <div class="btn-group" role="group" aria-label="Export actions">
+          <button id="copy-clipboard-btn" type="button" class="btn btn-outline-success" aria-label="Copy data to clipboard">
+            <i class="bi bi-clipboard"></i> Copy to Clipboard
+          </button>
           <button id="export-csv-btn" type="button" class="btn btn-success" aria-label="Download results as CSV">
             <i class="bi bi-download"></i> Download CSV
           </button>
@@ -157,7 +160,7 @@
   <script type="module">
     import { loadManifest, populateModelDropdown, getSelectedModelMetadata } from './js/manifest.js';
     import { loadModel, loadModelFromFile, isCacheValid, cacheModelHash } from './js/loader.js';
-    import { initializeGrid, addRow, deleteSelectedRows, clearAllRows, predictAllRows, exportToCSV } from './js/grid.js';
+    import { initializeGrid, addRow, deleteSelectedRows, clearAllRows, predictAllRows, exportToCSV, copyGridToClipboard } from './js/grid.js';
 
     // Global state
     let currentModel = null;
@@ -178,6 +181,7 @@
     const deleteRowBtn = document.getElementById('delete-row-btn');
     const clearAllBtn = document.getElementById('clear-all-btn');
     const predictAllBtn = document.getElementById('predict-all-btn');
+    const copyClipboardBtn = document.getElementById('copy-clipboard-btn');
     const exportCsvBtn = document.getElementById('export-csv-btn');
 
     console.log('[DEBUG] DOM elements loaded');
@@ -308,6 +312,11 @@
 
       const coveragePercent = parseFloat(coverageInput.value) || 0;
       predictAllRows(coveragePercent);
+    });
+
+    copyClipboardBtn.addEventListener('click', () => {
+      if (!currentModel) return;
+      copyGridToClipboard();
     });
 
     exportCsvBtn.addEventListener('click', () => {
