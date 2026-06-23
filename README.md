@@ -43,6 +43,13 @@ All computation runs entirely in your browser. Your input data never leaves
 your device and is never sent to any server. See the data protection notice
 in the tool for full details.
 
+**Note for developers:** The `.msgpack` model files contain statistical
+parameters derived from training data, including standardized training set
+vectors (`active_set_vectors`). When training data is not publicly available,
+consult your institution's data protection policies before deploying models
+trained on sensitive data. Future mitigation: use sparse GP with synthetic
+inducing points (`FitMethod='sr'` in MATLAB).
+
 ## Deployment
 
 See [docs/pipeline.md](docs/pipeline.md) for the full conversion pipeline,
