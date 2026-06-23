@@ -71,37 +71,41 @@
   border-bottom: 2px solid #dee2e6;
 }
 
-/* Spreadsheet-like gridlines */
-.tabulator-cell {
-  padding: 0.5rem;
-  border-right: 1px solid #e0e0e0;
-  border-bottom: 1px solid #e0e0e0;
+/* Spreadsheet-like gridlines - use !important to override Tabulator defaults */
+.tabulator .tabulator-cell {
+  padding: 0.5rem !important;
+  border-right: 1px solid #e0e0e0 !important;
+  border-bottom: 1px solid #e0e0e0 !important;
 }
 
-.tabulator-col {
-  border-right: 1px solid #d0d0d0;
+.tabulator .tabulator-col {
+  border-right: 1px solid #d0d0d0 !important;
+  border-bottom: 2px solid #dee2e6 !important;
 }
 
 /* Remove double borders */
-.tabulator-row:last-child .tabulator-cell {
-  border-bottom: none;
+.tabulator .tabulator-row:last-child .tabulator-cell {
+  border-bottom: 1px solid #dee2e6 !important;
 }
 
-.tabulator-col:last-child,
-.tabulator-cell:last-child {
-  border-right: none;
+.tabulator .tabulator-col:last-child {
+  border-right: none !important;
+}
+
+.tabulator .tabulator-cell:last-child {
+  border-right: none !important;
 }
 
 /* Make cells more compact for spreadsheet feel */
-.tabulator-cell input {
-  border: none;
-  background: transparent;
+.tabulator .tabulator-cell input {
+  border: none !important;
+  background: transparent !important;
   width: 100%;
   padding: 0;
 }
 
-.tabulator-cell input:focus {
-  outline: 2px solid #0d6efd;
+.tabulator .tabulator-cell input:focus {
+  outline: 2px solid #0d6efd !important;
   outline-offset: -2px;
 }
 

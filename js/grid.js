@@ -41,25 +41,37 @@ export function initializeGrid(model, container) {
     });
   }
 
-  // Add result column (read-only, highlighted)
+  // Add prediction result column
+  const responseName = model.response_name || 'Prediction';
   columns.push({
-    title: '📊 Prediction ± CI',
-    field: '_result',
+    title: `📊 ${responseName}`,
+    field: '_mean',
     editor: false,
     headerSort: false,
-    width: 180,
+    width: 120,
     cssClass: 'result-column',
     headerCssClass: 'result-column',
     formatter: function(cell) {
       const value = cell.getValue();
-      if (!value) return '<em class="text-muted">Not calculated</em>';
-      if (value.error) return `<span class="error-cell">${value.error}</span>`;
-      return value.display;
-    },
-    accessorDownload: function(value) {
-      if (!value) return '';
-      if (value.error) return value.error;
-      return value.display;
+      if (value === undefined || value === null) return '<em class="text-muted">—</em>';
+      if (typeof value === 'object' && value.error) return `<span class="error-cell">${value.error}</span>`;
+      return typeof value === 'number' ? value.toFixed(1) : value;
+    }
+  });
+
+  // Add confidence interval column
+  columns.push({
+    title: 'CI',
+    field: '_ci',
+    editor: false,
+    headerSort: false,
+    width: 100,
+    cssClass: 'result-column',
+    headerCssClass: 'result-column',
+    formatter: function(cell) {
+      const value = cell.getValue();
+      if (value === undefined || value === null) return '<em class="text-muted">—</em>';
+      return value;
     }
   });
 
@@ -69,9 +81,7 @@ export function initializeGrid(model, container) {
     columns: columns,
     layout: 'fitData', // Allow horizontal scrolling
     height: '400px',
-    clipboard: true,
-    clipboardPasteAction: 'update', // Use update instead of replace for better paste handling
-    clipboardPasteParser: customPasteParser,
+    clipboard: false, // Disable built-in clipboard to use custom handler
     selectableRows: true,
     index: '_id',
     keybindings: {
@@ -100,7 +110,41 @@ export function initializeGrid(model, container) {
     }
   });
 
+  // Add custom paste event handler
+  container.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const clipboard = e.clipboardData.getData('text');
+    console.log('[DEBUG] Paste event triggered, clipboard:', clipboard);
+
+    handlePaste(clipboard);
+  });
+
   return gridInstance;
+}
+
+/**
+ * Handle paste event and update grid
+ */
+function handlePaste(clipboard) {
+  console.log('[DEBUG] handlePaste called');
+
+  const lines = clipboard.trim().split(/\r?\n/);
+
+  // Mode 1: Single value - let Tabulator's default cell editing handle it
+  if (lines.length === 1 && !lines[0].includes('\t') && !lines[0].includes(',')) {
+    console.log('[DEBUG] Single value paste - skipping custom handler');
+    return;
+  }
+
+  // Parse the clipboard data
+  const result = customPasteParser(clipboard);
+  console.log('[DEBUG] Paste result:', result);
+
+  if (result && Array.isArray(result) && result.length > 0) {
+    // Clear existing data and add new rows
+    gridInstance.clearData();
+    gridInstance.setData(result);
+  }
 }
 
 /**
@@ -286,7 +330,8 @@ export function predictAllRows(coveragePercent) {
         // Mark as incomplete
         gridInstance.updateData([{
           _id: gridInstance.getRows()[idx].getData()._id,
-          _result: { error: 'Missing data', display: 'Missing data' }
+          _mean: { error: 'Missing data' },
+          _ci: ''
         }]);
         return;
       }
@@ -296,18 +341,17 @@ export function predictAllRows(coveragePercent) {
       const coverage = coveragePercent / 100;
       const halfWidth = confidenceHalfWidth(currentModel, predictorValues, coverage);
 
-      // Format result
-      let display;
+      // Format CI display
+      let ciDisplay = '';
       if (coveragePercent > 0) {
-        display = `${mean.toFixed(1)} ± ${halfWidth.toFixed(1)} (${coveragePercent}% CI)`;
-      } else {
-        display = mean.toFixed(1);
+        ciDisplay = `± ${halfWidth.toFixed(1)} (${coveragePercent}%)`;
       }
 
-      // Update row
+      // Update row with separate columns
       gridInstance.updateData([{
         _id: gridInstance.getRows()[idx].getData()._id,
-        _result: { mean, halfWidth, display, coverage: coveragePercent }
+        _mean: mean,
+        _ci: ciDisplay
       }]);
 
       processedCount++;
@@ -315,7 +359,8 @@ export function predictAllRows(coveragePercent) {
       console.error('[ERROR] Prediction failed for row', idx, error);
       gridInstance.updateData([{
         _id: gridInstance.getRows()[idx].getData()._id,
-        _result: { error: error.message, display: `Error: ${error.message}` }
+        _mean: { error: `Error: ${error.message}` },
+        _ci: ''
       }]);
     }
   });
