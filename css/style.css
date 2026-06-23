@@ -66,8 +66,18 @@
   font-size: 0.9em;
 }
 
-/* Paste button */
-#paste-btn {
+/* Paste area section */
+#paste-area-section {
+  margin: 1rem 0;
+}
+
+#paste-area {
+  font-family: monospace;
+  font-size: 0.9em;
+  resize: vertical;
+}
+
+#fill-from-paste-btn {
   margin-top: 0.5rem;
 }
 

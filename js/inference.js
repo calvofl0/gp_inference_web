@@ -68,6 +68,11 @@ export function forwardSubstitution(L, kstar) {
  * @returns {number} Predicted mean
  */
 export function predictMean(model, xRaw) {
+  console.log('[DEBUG] predictMean called');
+  console.log('[DEBUG] model.beta:', model.beta);
+  console.log('[DEBUG] model.beta type:', typeof model.beta);
+  console.log('[DEBUG] model.alpha_vec:', model.alpha_vec);
+
   const xStd = standardize(
     xRaw,
     model.predictor_location.flat,
@@ -81,7 +86,23 @@ export function predictMean(model, xRaw) {
     model.kernel_parameters.alpha
   );
   const alpha = model.alpha_vec.flat;
-  let mean = model.beta.flat[0]; // constant basis
+
+  // Handle beta - it might be a scalar or an array
+  let betaValue;
+  if (model.beta && model.beta.flat) {
+    betaValue = model.beta.flat[0];
+  } else if (typeof model.beta === 'number') {
+    betaValue = model.beta;
+  } else if (Array.isArray(model.beta)) {
+    betaValue = model.beta[0];
+  } else {
+    console.error('[DEBUG] Unexpected beta format:', model.beta);
+    betaValue = 0;
+  }
+
+  console.log('[DEBUG] betaValue:', betaValue);
+
+  let mean = betaValue; // constant basis
   for (let i = 0; i < alpha.length; i++) {
     mean += kstar[i] * alpha[i];
   }

@@ -54,7 +54,15 @@
         <input type="number" id="coverage" min="0" max="99" step="1" value="95">
       </label>
 
-      <button id="paste-btn" style="display:none">Paste from clipboard</button>
+      <details id="paste-area-section">
+        <summary>Paste data from clipboard</summary>
+        <label for="paste-area">
+          Paste your data here (tab or comma separated)
+          <span class="tooltip-icon" data-tooltip="Paste values only (one row) OR header row + values row. Tab or comma separated.">ⓘ</span>
+          <textarea id="paste-area" rows="3" placeholder="Paste tab-separated or comma-separated data here..."></textarea>
+        </label>
+        <button id="fill-from-paste-btn" type="button">Fill Form from Pasted Data</button>
+      </details>
 
       <form id="predictor-form">
         <!-- Dynamically populated -->
@@ -92,7 +100,7 @@
     import { loadManifest, populateModelDropdown, getSelectedModelMetadata } from './js/manifest.js';
     import { loadModel, loadModelFromFile, isCacheValid, cacheModelHash } from './js/loader.js';
     import { renderPredictorForm, getPredictorValues, fillFormInputs, displayPrediction, clearPrediction } from './js/form.js';
-    import { setupClipboardMonitoring } from './js/clipboard.js';
+    import { parseClipboard } from './js/clipboard.js';
 
     // Global state
     let currentModel = null;
@@ -105,9 +113,14 @@
     const predictionSection = document.getElementById('prediction-section');
     const predictorForm = document.getElementById('predictor-form');
     const predictBtn = document.getElementById('predict-btn');
-    const pasteBtn = document.getElementById('paste-btn');
+    const pasteArea = document.getElementById('paste-area');
+    const fillFromPasteBtn = document.getElementById('fill-from-paste-btn');
     const outputContainer = document.getElementById('output');
     const coverageInput = document.getElementById('coverage');
+
+    console.log('[DEBUG] DOM elements loaded:', {
+      modelSelect, customFileInput, predictBtn, pasteArea, fillFromPasteBtn
+    });
 
     // Initialize application
     async function init() {
@@ -164,6 +177,10 @@
         currentModel = await loadModelFromFile(file);
         currentModelMetadata = { id: 'custom', responseName: currentModel.response_name || 'Prediction' };
 
+        console.log('[DEBUG] Custom model loaded:', currentModel);
+        console.log('[DEBUG] Model keys:', Object.keys(currentModel));
+        console.log('[DEBUG] beta:', currentModel.beta);
+
         modelStatus.textContent = `Custom model loaded successfully (${file.name})`;
         modelStatus.style.color = 'var(--pico-color-green-500)';
 
@@ -186,6 +203,13 @@
         currentModel = await loadModel(modelUrl);
         currentModelMetadata = metadata;
 
+        console.log('[DEBUG] Model loaded:', currentModel);
+        console.log('[DEBUG] Model keys:', Object.keys(currentModel));
+        console.log('[DEBUG] beta:', currentModel.beta);
+        console.log('[DEBUG] alpha_vec:', currentModel.alpha_vec);
+        console.log('[DEBUG] Number of predictors:', currentModel.predictor_names?.length);
+        console.log('[DEBUG] Predictor names:', currentModel.predictor_names);
+
         // Cache the model hash
         cacheModelHash(metadata.id, metadata.sha256);
 
@@ -203,15 +227,78 @@
 
     // Setup prediction UI after model is loaded
     function setupPredictionUI() {
+      console.log('[DEBUG] setupPredictionUI called');
       renderPredictorForm(currentModel, predictorForm);
       predictionSection.style.display = 'block';
       clearPrediction(outputContainer);
-
-      // Setup clipboard monitoring
-      setupClipboardMonitoring(currentModel, pasteBtn, (matches) => {
-        fillFormInputs(predictorForm, matches);
-      });
     }
+
+    // Handle fill from paste area
+    fillFromPasteBtn.addEventListener('click', () => {
+      console.log('[DEBUG] Fill from paste button clicked');
+      if (!currentModel) {
+        console.log('[DEBUG] No model loaded');
+        alert('Please select a model first.');
+        return;
+      }
+
+      const text = pasteArea.value.trim();
+      console.log('[DEBUG] Paste area text:', text);
+
+      if (!text) {
+        alert('Please paste data into the text area first.');
+        return;
+      }
+
+      const result = parseClipboard(text, currentModel.predictor_names || []);
+      const matches = result.matches || result; // Handle both old and new format
+      const matchInfo = result.matchInfo;
+
+      console.log('[DEBUG] Parse result:', result);
+      console.log('[DEBUG] Final matches:', matches);
+      console.log('[DEBUG] Match details:');
+      Object.entries(matches).forEach(([predictor, value]) => {
+        console.log('  ' + predictor + ' = ' + value);
+      });
+
+      if (Object.keys(matches).length > 0) {
+        fillFormInputs(predictorForm, matches);
+
+        // Build detailed feedback message
+        let message = `✓ Filled ${Object.keys(matches).length} field(s) from pasted data.\n\n`;
+
+        if (matchInfo) {
+          const totalPredictors = currentModel.predictor_names.length;
+          const matchedCount = matchInfo.matchedPredictors.length;
+          const unmatchedCount = matchInfo.unmatchedPredictors.length;
+
+          if (unmatchedCount > 0) {
+            message += `⚠ Missing ${unmatchedCount} of ${totalPredictors} required fields:\n`;
+            message += matchInfo.unmatchedPredictors.slice(0, 10).join(', ');
+            if (unmatchedCount > 10) {
+              message += `, ... (${unmatchedCount - 10} more)`;
+            }
+            message += '\n\n';
+          } else {
+            message += `✓ All ${totalPredictors} fields matched!\n\n`;
+          }
+
+          if (matchInfo.unmatchedHeaders && matchInfo.unmatchedHeaders.length > 0) {
+            message += `ℹ Ignored ${matchInfo.unmatchedHeaders.length} unmatched column(s):\n`;
+            message += matchInfo.unmatchedHeaders.slice(0, 5).join(', ');
+            if (matchInfo.unmatchedHeaders.length > 5) {
+              message += `, ... (${matchInfo.unmatchedHeaders.length - 5} more)`;
+            }
+          }
+        }
+
+        alert(message);
+        // Clear the paste area after successful fill
+        pasteArea.value = '';
+      } else {
+        alert('No matching data found in pasted text.\n\nExpected format:\n- Single row of values (tab or comma separated), OR\n- Two rows: headers then values\n\nExample 1 (values only):\n25,70,180\n\nExample 2 (header + values):\nAge,Weight,Height\n25,70,180');
+      }
+    });
 
     // Handle prediction
     predictBtn.addEventListener('click', () => {
@@ -230,6 +317,7 @@
     });
 
     // Initialize on page load
+    console.log('[DEBUG] Initializing application...');
     init();
   </script>
 </body>
