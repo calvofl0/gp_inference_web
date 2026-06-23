@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GP Inference - Haemoglobin Mass & Plasma Volume Prediction</title>
+
+  <!-- Pico CSS from CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>GP Inference Tool</h1>
+      <p>Predict haemoglobin mass and plasma volume from blood analysis parameters</p>
+    </header>
+
+    <section>
+      <h2>Model Selection</h2>
+
+      <label for="model-select">
+        Select a model
+        <span class="tooltip-icon" data-tooltip="Choose a pre-trained model or upload your own .msgpack file">ⓘ</span>
+      </label>
+      <select id="model-select">
+        <option value="">— select a model —</option>
+        <!-- Populated from manifest.json -->
+      </select>
+
+      <!-- Custom file input (shown when 'custom' is selected) -->
+      <input type="file" id="custom-file" accept=".msgpack" style="display:none">
+
+      <div id="model-status" style="margin-top: 0.5rem; font-size: 0.9em;"></div>
+    </section>
+
+    <section id="prediction-section" style="display:none">
+      <h2>Input Parameters</h2>
+
+      <label for="coverage">
+        Confidence interval (%)
+        <span class="tooltip-icon" data-tooltip="Coverage probability for the prediction interval. Set to 0 to show only the predicted value.">ⓘ</span>
+        <input type="number" id="coverage" min="0" max="99" step="1" value="95">
+      </label>
+
+      <button id="paste-btn" style="display:none">Paste from clipboard</button>
+
+      <form id="predictor-form">
+        <!-- Dynamically populated -->
+      </form>
+
+      <button id="predict-btn" type="button">Predict</button>
+
+      <div id="output">
+        <strong id="response-name"></strong>
+        <span class="tooltip-icon" id="response-tooltip" style="display:none"></span>
+        <span id="result-value"></span>
+      </div>
+    </section>
+
+    <details id="privacy-notice">
+      <summary>Data protection</summary>
+      <p>
+        This tool runs entirely in your browser. Your input data never leaves
+        your device and is never sent to any server. The prediction is computed
+        locally using model parameters downloaded once and cached in your browser.
+        Custom model files are read directly from your local filesystem and are
+        not uploaded anywhere. You can verify this by inspecting the browser's
+        network activity: no requests are made after the model file is loaded.
+      </p>
+      <p>
+        Note: the model files themselves contain statistical parameters derived
+        from training data. When training data is not publicly available, consult
+        the model provider regarding data protection.
+      </p>
+    </details>
+  </main>
+
+  <!-- Main application script -->
+  <script type="module">
+    import { loadManifest, populateModelDropdown, getSelectedModelMetadata } from './js/manifest.js';
+    import { loadModel, loadModelFromFile, isCacheValid, cacheModelHash } from './js/loader.js';
+    import { renderPredictorForm, getPredictorValues, fillFormInputs, displayPrediction, clearPrediction } from './js/form.js';
+    import { setupClipboardMonitoring } from './js/clipboard.js';
+
+    // Global state
+    let currentModel = null;
+    let currentModelMetadata = null;
+
+    // DOM elements
+    const modelSelect = document.getElementById('model-select');
+    const customFileInput = document.getElementById('custom-file');
+    const modelStatus = document.getElementById('model-status');
+    const predictionSection = document.getElementById('prediction-section');
+    const predictorForm = document.getElementById('predictor-form');
+    const predictBtn = document.getElementById('predict-btn');
+    const pasteBtn = document.getElementById('paste-btn');
+    const outputContainer = document.getElementById('output');
+    const coverageInput = document.getElementById('coverage');
+
+    // Initialize application
+    async function init() {
+      try {
+        const manifest = await loadManifest();
+        populateModelDropdown(manifest, modelSelect);
+        modelStatus.textContent = 'Ready. Select a model to begin.';
+        modelStatus.style.color = 'var(--pico-muted-color)';
+      } catch (error) {
+        modelStatus.textContent = `Error loading manifest: ${error.message}`;
+        modelStatus.className = 'error-message';
+        console.error('Failed to load manifest:', error);
+      }
+    }
+
+    // Handle model selection
+    modelSelect.addEventListener('change', async (e) => {
+      const metadata = getSelectedModelMetadata(modelSelect);
+
+      if (!metadata) {
+        // No model selected
+        predictionSection.style.display = 'none';
+        customFileInput.style.display = 'none';
+        currentModel = null;
+        currentModelMetadata = null;
+        return;
+      }
+
+      if (metadata.id === 'custom') {
+        // Show custom file input
+        customFileInput.style.display = 'block';
+        predictionSection.style.display = 'none';
+        modelStatus.textContent = 'Select a .msgpack file to load.';
+        modelStatus.style.color = 'var(--pico-muted-color)';
+        currentModel = null;
+        currentModelMetadata = null;
+        return;
+      }
+
+      // Load model from URL
+      customFileInput.style.display = 'none';
+      await loadModelFromMetadata(metadata);
+    });
+
+    // Handle custom file selection
+    customFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      modelStatus.textContent = 'Loading custom model...';
+      modelStatus.style.color = 'var(--pico-muted-color)';
+
+      try {
+        currentModel = await loadModelFromFile(file);
+        currentModelMetadata = { id: 'custom', responseName: currentModel.response_name || 'Prediction' };
+
+        modelStatus.textContent = `Custom model loaded successfully (${file.name})`;
+        modelStatus.style.color = 'var(--pico-color-green-500)';
+
+        setupPredictionUI();
+      } catch (error) {
+        modelStatus.textContent = `Error loading custom model: ${error.message}`;
+        modelStatus.className = 'error-message';
+        console.error('Failed to load custom model:', error);
+        predictionSection.style.display = 'none';
+      }
+    });
+
+    // Load model from metadata
+    async function loadModelFromMetadata(metadata) {
+      modelStatus.textContent = `Loading model ${metadata.id}...`;
+      modelStatus.style.color = 'var(--pico-muted-color)';
+
+      try {
+        const modelUrl = `models/${metadata.file}`;
+        currentModel = await loadModel(modelUrl);
+        currentModelMetadata = metadata;
+
+        // Cache the model hash
+        cacheModelHash(metadata.id, metadata.sha256);
+
+        modelStatus.textContent = `Model ${metadata.id} loaded successfully`;
+        modelStatus.style.color = 'var(--pico-color-green-500)';
+
+        setupPredictionUI();
+      } catch (error) {
+        modelStatus.textContent = `Error loading model: ${error.message}`;
+        modelStatus.className = 'error-message';
+        console.error('Failed to load model:', error);
+        predictionSection.style.display = 'none';
+      }
+    }
+
+    // Setup prediction UI after model is loaded
+    function setupPredictionUI() {
+      renderPredictorForm(currentModel, predictorForm);
+      predictionSection.style.display = 'block';
+      clearPrediction(outputContainer);
+
+      // Setup clipboard monitoring
+      setupClipboardMonitoring(currentModel, pasteBtn, (matches) => {
+        fillFormInputs(predictorForm, matches);
+      });
+    }
+
+    // Handle prediction
+    predictBtn.addEventListener('click', () => {
+      if (!currentModel) return;
+
+      const xRaw = getPredictorValues(predictorForm);
+      if (!xRaw) {
+        alert('Please fill in all predictor fields with valid numbers.');
+        return;
+      }
+
+      const coveragePercent = parseFloat(coverageInput.value) || 0;
+      const responseName = currentModelMetadata?.responseName || currentModel.response_name || 'Prediction';
+
+      displayPrediction(currentModel, xRaw, coveragePercent, outputContainer, responseName);
+    });
+
+    // Initialize on page load
+    init();
+  </script>
+</body>
+</html>
