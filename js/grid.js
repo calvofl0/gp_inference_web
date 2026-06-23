@@ -556,6 +556,21 @@ function announceToScreenReader(message) {
 }
 
 /**
+ * Extract numeric value from CI string (e.g., "± 12.3 (95%)" -> "12.3")
+ */
+function extractCIValue(ciString) {
+  if (!ciString || ciString === '') return '';
+
+  // Match pattern: ± NUMBER (anything)
+  const match = ciString.match(/±\s*([0-9.]+)/);
+  if (match && match[1]) {
+    return match[1];
+  }
+
+  return ciString; // Return as-is if pattern doesn't match
+}
+
+/**
  * Copy entire grid data to clipboard with headers
  */
 export function copyGridToClipboard() {
@@ -571,7 +586,7 @@ export function copyGridToClipboard() {
   const headers = currentModel.predictor_names.concat(['_mean', '_ci']);
   const headerLabels = currentModel.predictor_names.concat([
     currentModel.response_name || 'Prediction',
-    'CI'
+    'Confidence Interval'
   ]);
 
   // Build data rows
@@ -582,6 +597,12 @@ export function copyGridToClipboard() {
       const val = rowData[field];
       if (val === undefined || val === null) return '';
       if (typeof val === 'object' && val.error) return val.error;
+
+      // Extract numeric value from CI field
+      if (field === '_ci') {
+        return extractCIValue(val);
+      }
+
       return val;
     });
     lines.push(values.join('\t'));
@@ -616,6 +637,12 @@ function copyColumnToClipboard(field) {
     const val = rowData[field];
     if (val === undefined || val === null) return '';
     if (typeof val === 'object' && val.error) return '';
+
+    // Extract numeric value from CI field
+    if (field === '_ci') {
+      return extractCIValue(val);
+    }
+
     return val;
   }).filter(v => v !== ''); // Remove empty values
 
