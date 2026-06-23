@@ -34,8 +34,8 @@ export function initializeGrid(model, container) {
         headerTooltip: description || `Enter ${name} value`,
         validator: ['required', 'numeric'],
         headerSort: false,
-        width: 120,
-        headerWordWrap: true,
+        minWidth: 100,
+        widthGrow: 1,
         cssClass: 'predictor-column'
       });
     });
@@ -67,11 +67,10 @@ export function initializeGrid(model, container) {
   gridInstance = new Tabulator(container, {
     data: [{}], // Start with one empty row
     columns: columns,
-    layout: 'fitDataStretch',
+    layout: 'fitData', // Allow horizontal scrolling
     height: '400px',
-    responsiveLayout: 'collapse',
     clipboard: true,
-    clipboardPasteAction: 'replace',
+    clipboardPasteAction: 'update', // Use update instead of replace for better paste handling
     clipboardPasteParser: customPasteParser,
     selectableRows: true,
     index: '_id',
@@ -147,48 +146,46 @@ function customPasteParser(clipboard) {
  * Parse header-based paste using existing smart matching
  */
 function parseHeaderBasedPaste(clipboard) {
+  const lines = clipboard.trim().split(/\r?\n/);
+  const delimiter = clipboard.includes('\t') ? '\t' : ',';
+  const headers = lines[0].split(delimiter).map(h => h.trim());
+
+  console.log('[DEBUG] parseHeaderBasedPaste - headers:', headers);
+  console.log('[DEBUG] parseHeaderBasedPaste - predictor_names:', currentModel.predictor_names);
+
+  // Build column mapping using parseClipboard's smart matching
   const result = parseClipboard(clipboard, currentModel.predictor_names);
-  const matches = result.matches || result;
+  console.log('[DEBUG] parseHeaderBasedPaste - parseClipboard result:', result);
 
   // Convert to Tabulator format: array of row objects
   const rows = [];
 
-  // If we have match info, this is multi-row with headers
-  if (result.matchInfo) {
-    const lines = clipboard.trim().split(/\r?\n/);
-    const delimiter = clipboard.includes('\t') ? '\t' : ',';
-    const headers = lines[0].split(delimiter).map(h => h.trim());
+  // Create a row object for each data line (skip header)
+  for (let i = 1; i < lines.length; i++) {
+    const values = lines[i].split(delimiter).map(v => v.trim());
+    const rowData = {};
 
-    // Create a row object for each data line (skip header)
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(delimiter).map(v => v.trim());
-      const rowData = {};
+    console.log('[DEBUG] Processing row', i, 'values:', values);
 
-      headers.forEach((header, idx) => {
-        if (idx < values.length) {
-          // Find matching predictor for this header
-          const matchingPredictor = currentModel.predictor_names.find(pred => {
-            return pred.toLowerCase() === header.toLowerCase() ||
-                   pred.toLowerCase().includes(header.toLowerCase()) ||
-                   header.toLowerCase().includes(pred.toLowerCase());
-          });
+    // Use the smart matching to map each header to predictor
+    headers.forEach((header, idx) => {
+      if (idx < values.length && header) {
+        // Use parseClipboard with single header+value to get the match
+        const singleTest = `${header}\n${values[idx]}`;
+        const singleResult = parseClipboard(singleTest, currentModel.predictor_names);
 
-          if (matchingPredictor) {
-            const value = parseFloat(values[idx]);
-            if (!isNaN(value)) {
-              rowData[matchingPredictor] = value;
-            }
-          }
+        // If we got a match, use it
+        if (singleResult.matches && Object.keys(singleResult.matches).length > 0) {
+          Object.assign(rowData, singleResult.matches);
         }
-      });
-
-      if (Object.keys(rowData).length > 0) {
-        rows.push(rowData);
       }
+    });
+
+    console.log('[DEBUG] Row', i, 'data:', rowData);
+
+    if (Object.keys(rowData).length > 0) {
+      rows.push(rowData);
     }
-  } else {
-    // Single row
-    rows.push(matches);
   }
 
   console.log('[DEBUG] Header-based paste result:', rows);

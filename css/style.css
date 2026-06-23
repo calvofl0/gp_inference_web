@@ -63,6 +63,7 @@
 .tabulator {
   border: 1px solid #dee2e6;
   border-radius: 0.375rem;
+  overflow-x: auto;
 }
 
 .tabulator-header {
@@ -70,8 +71,38 @@
   border-bottom: 2px solid #dee2e6;
 }
 
+/* Spreadsheet-like gridlines */
 .tabulator-cell {
   padding: 0.5rem;
+  border-right: 1px solid #e0e0e0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.tabulator-col {
+  border-right: 1px solid #d0d0d0;
+}
+
+/* Remove double borders */
+.tabulator-row:last-child .tabulator-cell {
+  border-bottom: none;
+}
+
+.tabulator-col:last-child,
+.tabulator-cell:last-child {
+  border-right: none;
+}
+
+/* Make cells more compact for spreadsheet feel */
+.tabulator-cell input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 0;
+}
+
+.tabulator-cell input:focus {
+  outline: 2px solid #0d6efd;
+  outline-offset: -2px;
 }
 
 /* Loading state */
