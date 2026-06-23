@@ -1,6 +1,6 @@
 // Model Loader - Fetch and decode MessagePack models
 
-import * as MessagePack from 'https://cdn.jsdelivr.net/npm/@msgpack/msgpack@3/+esm';
+import * as MessagePack from '@msgpack/msgpack';
 
 /**
  * Unpack nested arrays from MessagePack format
